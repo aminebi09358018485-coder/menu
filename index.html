@@ -4,39 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منوی کافه رستوران بورلی</title>
+<meta name="theme-color" content="#0e1b15">
 <style>
-:root{--g:#1f3a2e;--g2:#2d5242;--bg:#f6f5ef;--ln:#d9d8cc;--tx:#1b1f1c;--mu:#6b7068;--ac:#9a7b3f}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:58px}
-body{margin:0;background:var(--bg);color:var(--tx);font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;line-height:1.7}
-header{background:var(--g);color:#fff;text-align:center;padding:26px 16px 20px}
-header h1{margin:0;font-size:26px;font-weight:700;letter-spacing:0}
-header p{margin:2px 0 0;font-size:13px;color:#cfd9d2}
-nav{position:sticky;top:0;z-index:5;background:var(--g2);display:flex;gap:6px;overflow-x:auto;padding:10px 12px;scrollbar-width:none}
+:root{--bg:#0e1b15;--ln:#2c4439;--tx:#f2ece0;--mu:#93a699;--au:#c9a96a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#07100b}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;color:var(--tx);font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;line-height:1.75;background:#07100b}
+nav{flex:none;display:flex;gap:22px;overflow-x:auto;padding:0 18px;background:#0b160f;border-bottom:1px solid var(--ln);scrollbar-width:none}
 nav::-webkit-scrollbar{display:none}
-nav a{flex:none;color:#fff;text-decoration:none;font-size:14px;padding:4px 14px;border-radius:16px;border:1px solid #ffffff40}
-nav a:focus-visible,nav a:active{background:#fff;color:var(--g)}
-main{max-width:640px;margin:0 auto;padding:8px 16px 40px}
-section{margin-top:26px}
-h2{margin:0 0 4px;font-size:19px;color:var(--g);border-bottom:2px solid var(--ac);padding-bottom:4px}
-.note{font-size:12.5px;color:var(--mu);margin:2px 0}
-.it{display:flex;align-items:baseline;gap:8px;padding:9px 0;border-bottom:1px solid var(--ln)}
-.it b{font-weight:500;flex:0 1 auto}
-.it small{display:block;font-size:12px;color:var(--mu);font-weight:400}
-.it i{flex:1;border-bottom:1px dotted #b9b8aa;min-width:12px;transform:translateY(-4px)}
-.it span{flex:none;font-weight:700;color:var(--g);font-size:15px}
-.it span u{text-decoration:none;font-weight:400;font-size:11px;color:var(--mu);margin-right:3px}
+nav button{flex:none;background:none;border:0;border-bottom:2px solid transparent;font:inherit;font-size:14px;color:var(--mu);padding:12px 2px 10px;cursor:pointer}
+nav button.on{color:var(--au);border-color:var(--au)}
+#book{flex:1;position:relative;overflow:hidden;perspective:1500px}
+.pg{position:absolute;inset:0;display:none;transform-origin:right center;transition:transform .7s cubic-bezier(.45,.05,.25,1),filter .7s;backface-visibility:hidden;background:radial-gradient(120% 50% at 50% 0,#1b3528 0,var(--bg) 70%),var(--bg);box-shadow:inset -14px 0 16px -14px #000c}
+.pg.show{display:block}
+.pg.flipped{transform:rotateY(100deg);filter:brightness(.55)}
+.in{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:26px 26px 30px;max-width:640px;margin:0 auto}
+h2{display:flex;align-items:center;gap:14px;margin:0 0 8px;font-size:23px;font-weight:600;color:var(--au)}
+h2:after{content:"";flex:1;height:1px;background:linear-gradient(270deg,#c9a96a80,transparent)}
+.note{font-size:12.5px;color:var(--mu);margin:0 0 4px}
+.it{display:flex;align-items:baseline;gap:10px;padding:11px 0}
+.it b{font-weight:500;font-size:15.5px}
+.it small{display:block;font-size:12px;color:var(--mu);font-weight:400;line-height:1.6}
+.it i{flex:1;min-width:14px;border-bottom:1px dotted #46604f;transform:translateY(-5px)}
+.it span{flex:none;font-weight:600;color:var(--au);font-size:15.5px}
+.it span u{text-decoration:none;font-weight:400;font-size:10.5px;color:var(--mu);margin-inline-start:4px}
 .fl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.fl em{font-style:normal;font-size:14px;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:2px 12px}
-footer{text-align:center;font-size:12px;color:var(--mu);padding:0 16px 28px}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.fl em{font-style:normal;font-size:13.5px;border:1px solid #c9a96a66;border-radius:999px;padding:1px 14px}
+.cv{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:100%}
+.cv svg{width:74px;margin-bottom:18px}
+.cv h1{margin:0;font:400 40px/1.1 Georgia,"Times New Roman",serif;letter-spacing:.32em;padding-inline-start:.32em;color:var(--au)}
+.cv .r{margin:8px 0 0;font:400 12px Georgia,serif;letter-spacing:.5em;padding-inline-start:.5em;color:var(--mu)}
+.cv .fa{margin:18px 0 0;font-size:19px;font-weight:500}
+.orn{display:flex;align-items:center;gap:10px;width:220px;margin:20px auto 0}
+.orn:before,.orn:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--au))}
+.orn:after{transform:scaleX(-1)}
+.orn b{width:6px;height:6px;background:var(--au);transform:rotate(45deg)}
+.hint{margin:46px 0 0;font-size:13px;color:var(--mu)}
+.hint:after{content:" ›";color:var(--au);display:inline-block;animation:nd 1.6s ease-in-out infinite}
+@keyframes nd{50%{transform:translateX(8px)}}
+#bar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 14px calc(6px + env(safe-area-inset-bottom,0px));background:#0b160f;border-top:1px solid var(--ln)}
+#bar button{width:46px;height:40px;border:1px solid #c9a96a55;border-radius:999px;background:none;color:var(--au);font-size:24px;line-height:1;cursor:pointer}
+#bar button:disabled{opacity:.25}
+#ct{font-size:13px;color:var(--mu)}
+@media (prefers-reduced-motion:reduce){.pg{transition:none}.hint:after{animation:none}}
 </style>
 </head>
 <body>
-<header><h1>کافه رستوران بورلی</h1><p>BEVERLY RESTAURANT</p></header>
 <nav id="nav"></nav>
-<main id="menu"></main>
-<footer>قیمت‌ها به تومان است</footer>
+<div id="book"></div>
+<div id="bar"><button id="pv" aria-label="صفحه قبل">›</button><span id="ct"></span><button id="nx" aria-label="صفحه بعد">‹</button></div>
 <script>
 /* ویرایش منو: قیمت‌ها به «هزار تومان» نوشته شده‌اند. مثلاً 1100 یعنی ۱٬۱۰۰٬۰۰۰ تومان.
    هر ردیف: ["نام", قیمت, "توضیح اختیاری"] */
@@ -60,17 +76,34 @@ const M=[
 ["قلیان","",[["قلیان سرویس معمولی",1150],["قلیان سرویس VIP",1490],["تعویض سری قلیان",null]],
 ["مخصوص بورلی","مسکو بستنی","شیهای مسکو","لیدی کلیر","شیخ مانی","لاو","بیسکوییت","پرتقال نعناع","لیمو نعناع","آلو یخ","دو سیب","دوسیب آلبالو","موهیتو","آدامس دارچین","آدامس نعناع","آیس کریم بری","نعناع","نعناع یخ","بستنی زعفران","هندوانه یخ","شراب","انبه شاد","آمازون","دراگون","دژاوو"]]
 ];
-const fa=n=>(n*1000).toLocaleString("fa-IR");
-const nav=document.getElementById("nav"),menu=document.getElementById("menu");
+const fa=n=>(n*1000).toLocaleString("fa-IR"),f=n=>n.toLocaleString("fa-IR");
+const nav=document.getElementById("nav"),book=document.getElementById("book"),ct=document.getElementById("ct"),pv=document.getElementById("pv"),nx=document.getElementById("nx");
+const pages=[],links=[];
+const mk=h=>{const d=document.createElement("div");d.className="pg";d.innerHTML='<div class="in">'+h+'</div>';book.appendChild(d);pages.push(d)};
+mk(`<div class="cv"><svg viewBox="0 0 60 70" fill="none" stroke="#c9a96a" stroke-width="1.5"><path d="M30 3 55 12v24c0 16-11 26-25 31C16 62 5 52 5 36V12z"/><path d="M30 8 50 15v21c0 13-9 21-20 26C19 57 10 49 10 36V15z" stroke-width=".6"/><text x="30" y="47" text-anchor="middle" font-family="Georgia,serif" font-size="32" fill="#c9a96a" stroke="none">B</text></svg><h1>BEVERLY</h1><p class="r">RESTAURANT</p><p class="fa">کافه رستوران بورلی</p><div class="orn"><b></b></div><p class="hint">برای ورق زدن، صفحه را به سمت راست بکشید</p></div>`);
 M.forEach(([t,note,items,flv],i)=>{
-  nav.insertAdjacentHTML("beforeend",`<a href="#s${i}">${t}</a>`);
-  let h=`<section id="s${i}"><h2>${t}</h2>`+(note?`<p class="note">${note}</p>`:"");
-  items.forEach(([n,p,d])=>{
-    h+=`<div class="it"><b>${n}${d?`<small>${d}</small>`:""}</b><i></i>`+(p==null?"":`<span>${fa(p)}<u>تومان</u></span>`)+`</div>`;
-  });
-  if(flv)h+=`<p class="note" style="margin-top:12px">طعم‌ها:</p><div class="fl">`+flv.map(x=>`<em>${x}</em>`).join("")+`</div>`;
-  menu.insertAdjacentHTML("beforeend",h+"</section>");
+  const b=document.createElement("button");b.textContent=t;b.onclick=()=>go(i+1);nav.appendChild(b);links.push(b);
+  let h=`<h2>${t}</h2>`+(note?`<p class="note">${note}</p>`:"");
+  items.forEach(([n,p,d])=>{h+=`<div class="it"><b>${n}${d?`<small>${d}</small>`:""}</b><i></i>`+(p==null?"":`<span>${fa(p)}<u>تومان</u></span>`)+`</div>`});
+  if(flv)h+=`<p class="note" style="margin-top:14px">طعم‌ها</p><div class="fl">`+flv.map(x=>`<em>${x}</em>`).join("")+`</div>`;
+  mk(h);
 });
+let cur=0,busy=false;
+pages[0].classList.add("show");
+function ui(){links.forEach((l,i)=>l.classList.toggle("on",i+1===cur));ct.textContent=cur?f(cur)+" از "+f(pages.length-1):"جلد";pv.disabled=cur===0;nx.disabled=cur===pages.length-1;if(cur)links[cur-1].scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"})}
+function go(n){
+  if(busy||n<0||n>=pages.length||n===cur)return;
+  busy=true;const a=pages[cur],b=pages[n];
+  if(n>cur){b.style.zIndex=1;b.classList.add("show");a.style.zIndex=2;a.classList.add("flipped")}
+  else{a.style.zIndex=1;b.style.zIndex=2;b.classList.add("show","flipped");b.offsetWidth;b.classList.remove("flipped")}
+  b.firstChild.scrollTop=0;cur=n;ui();
+  setTimeout(()=>{a.classList.remove("show","flipped");busy=false},740);
+}
+nx.onclick=()=>go(cur+1);pv.onclick=()=>go(cur-1);
+let sx,sy;
+book.addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+book.addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)go(dx>0?cur+1:cur-1)},{passive:true});
+ui();
 </script>
 </body>
 </html>
