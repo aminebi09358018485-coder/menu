@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1b15">
+  <title>مدیریت فاکتورهای رزرو | بورلی</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07100b;--panel:#0e1b15;--line:#2c4439;--text:#f2ece0;--muted:#93a699;--gold:#c9a96a;--error:#ffb4a9;--ok:#a8d5b8}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1b3528 0,var(--bg) 60%);color:var(--text);font:15px/1.8 Tahoma,sans-serif}
+    main{width:min(100% - 28px,900px);margin:24px auto}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px}
+    h1{margin:0;color:var(--gold);font-size:22px}
+    button,input{font:inherit}
+    button{min-height:42px;border:0;border-radius:9px;background:var(--gold);color:#152219;font-weight:700;cursor:pointer;padding:7px 14px}
+    button:disabled{opacity:.55;cursor:wait}
+    #token-row{display:flex;gap:8px;margin:16px 0}
+    #token{flex:1;min-height:44px;border:1px solid var(--line);border-radius:9px;background:#09130d;color:var(--text);padding:8px 12px}
+    #status{min-height:28px;color:var(--muted)}
+    #events{display:grid;gap:12px}
+    .event{border:1px solid var(--line);border-radius:14px;background:#0e1b15ee;padding:16px}
+    .event h2{margin:0;color:var(--gold);font-size:18px}
+    .event .badge{display:inline-block;padding:2px 10px;border:1px solid var(--gold);border-radius:999px;margin-inline-start:8px;font-size:12px}
+    .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+    .meta div{border:1px solid #ffffff20;border-radius:8px;padding:8px}
+    .meta small{display:block;color:var(--muted)}
+    .items{margin:10px 0;padding:0;list-style:none}
+    .items li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff18;padding:5px 0}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .receipt{color:var(--gold);border:1px solid var(--gold);background:transparent}
+    .ack{background:var(--ok)}
+    .empty{text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:30px}
+    @media(max-width:600px){header{align-items:flex-start;flex-direction:column}.meta{grid-template-columns:1fr}.actions{flex-direction:column}.actions button{width:100%}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>فاکتورهای رزرو بورلی</h1>
+      <button id="notify" type="button">فعال‌سازی اعلان مرورگر</button>
+    </header>
+    <div id="token-row">
+      <input id="token" type="password" autocomplete="off" placeholder="توکن همگام‌سازی مدیریت">
+      <button id="connect" type="button">اتصال و شروع چک</button>
+      <button id="disconnect" type="button" hidden>قطع اتصال</button>
+    </div>
+    <p id="status" role="status" aria-live="polite">توکن فقط در حافظهٔ این تب نگه می‌دارد و در سایت قرار نمی‌گیرد.</p>
+    <div id="events"><div class="empty">اتصال را اجرا کنید تا رویدادهای ذخیره‌شده بررسی شوند.</div></div>
+  </main>
+  <script>
+    const SUPABASE_URL = "https://ydtugnyiiiwwwctzkftj.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlkdHVnbnlpaWl3d3djdHprZnRqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1ODUzNjMsImV4cCI6MjExMzE2MTM2M30.tvoceDUrGZ6zz8AZpFthLB4_FjkcoOC7xyaemXdCqWA";
+    const fa=value=>String(value??"").replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[d]);
+    const toman=value=>`${Math.round(value||0).toLocaleString("fa-IR")} تومان`;
+    const tokenInput=document.getElementById("token");
+    const status=document.getElementById("status");
+    const events=document.getElementById("events");
+    let token=sessionStorage.getItem("beverly-manager-token")||"";
+    let timer=null;
+    let notified=new Set();
+    tokenInput.value=token;
+    if(token)startPolling();
+
+    async function rpc(name,body){
+      const response=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`,{
+        method:"POST",
+        headers:{
+          "apikey":SUPABASE_KEY,
+          "Authorization":`Bearer ${SUPABASE_KEY}`,
+          "Content-Type":"application/json"
+        },
+        body:JSON.stringify(body)
+      });
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.message||data.error||"درخواست سامانه انجام نشد.");
+      return data;
+    }
+
+    async function enableNotifications(){
+      if(!("Notification" in window)){status.textContent="این مرورگر اعلان سیستمی را پشتیبانی نمی‌کند.";return;}
+      const permission=await Notification.requestPermission();
+      status.textContent=permission==="granted"?"اعلان مرورگر فعال شد.":"اجازهٔ اعلان داده نشد.";
+    }
+    document.getElementById("notify").addEventListener("click",enableNotifications);
+
+    function showNotification(payload){
+      if(!("Notification" in window)||Notification.permission!=="granted")return;
+      const titles={new:"فاکتور جدید رزرو بورلی",amended:"اصلاح فاکتور رزرو بورلی",voided:"ابطال فاکتور رزرو بورلی"};
+      const title=titles[payload.event_type]||"رویداد فاکتور رزرو بورلی";
+      const body=`${payload.payload.name||"مهمان"} — ${payload.invoice_number} — نسخه ${fa(payload.revision)} — ${payload.payload.balance_toman!=null?toman(payload.payload.balance_toman):""}`;
+      new Notification(title,{body,tag:`invoice-${payload.invoice_number}-${payload.revision}`});
+    }
+
+    function escapeHtml(value){
+      return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    }
+
+    async function downloadReceipt(event){
+      const statusText=document.getElementById("status");
+      try{
+        const data=await rpc("reservation_invoice_event_receipt",{p_token:token,p_event_id:event.event_id});
+        if(!data.base64){statusText.textContent="برای این رویداد رسیدی ثبت نشده است.";return;}
+        const binary=atob(data.base64),bytes=new Uint8Array(binary.length);
+        for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+        const blob=new Blob([bytes],{type:data.mime||"application/octet-stream"});
+        const link=document.createElement("a");
+        link.href=URL.createObjectURL(blob);
+        link.download=data.filename||`${event.invoice_number}-receipt`;
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+      }catch(error){statusText.textContent=error.message||"دریافت رسید ممکن نشد.";}
+    }
+
+    async function acknowledge(event){
+      try{
+        await rpc("acknowledge_reservation_invoice_event",{p_token:token,p_event_id:event.event_id});
+        status.textContent=`رویداد ${event.invoice_number} نسخهٔ ${fa(event.revision)} تأیید دریافت شد.`;
+        await poll();
+      }catch(error){status.textContent=error.message||"تأیید دریافت انجام نشد.";}
+    }
+
+    function render(list){
+      if(!list.length){
+        events.innerHTML='<div class="empty">رویداد منتظری وجود ندارد.</div>';
+        return;
+      }
+      events.replaceChildren(...list.map(event=>{
+        const payload=event.payload||{};
+        const card=document.createElement("article");
+        card.className="event";
+        const labels={new:"جدید",amended:"اصلاحی",voided:"ابطالی"};
+        const items=payload.items||[];
+        const balance=payload.balance_toman;
+        card.innerHTML=`
+          <h2>${escapeHtml(event.invoice_number)} <span class="badge">${labels[event.event_type]||escapeHtml(event.event_type)} · نسخه ${fa(event.revision)}</span></h2>
+          <div class="meta">
+            <div><small>مهمان</small><strong>${escapeHtml(payload.name||"-")}</strong></div>
+            <div><small>شماره پیگیری</small><strong dir="ltr">${escapeHtml(payload.code||"-")}</strong></div>
+            <div><small>تاریخ رزرو</small><strong>${escapeHtml(payload.service_day||"-")} · ${escapeHtml(String(payload.start_minute??""))}</strong></div>
+            <div><small>مانده محاسبه‌شده</small><strong>${balance==null?"-":toman(balance)}</strong></div>
+            <div><small>جمع سفارش</small><strong>${toman(payload.food_total_toman)}</strong></div>
+            <div><small>جمع فاکتور</small><strong>${toman(payload.total_toman)}</strong></div>
+          </div>
+          <ul class="items">${items.map(item=>`<li><span>${escapeHtml(item.name)} × ${fa(item.quantity)}</span><strong>${toman(item.line_total_toman)}</strong></li>`).join("")}</ul>
+          <div class="actions">
+            ${payload.receipt_filename?'<button class="receipt" type="button">دانلود رسید</button>':""}
+            <button class="ack" type="button">تأیید دریافت در نرم‌افزار</button>
+          </div>`;
+        const ack=card.querySelector(".ack");
+        ack.addEventListener("click",()=>acknowledge(event));
+        const receipt=card.querySelector(".receipt");
+        if(receipt)receipt.addEventListener("click",()=>downloadReceipt(event));
+        return card;
+      }));
+    }
+
+    async function poll(){
+      if(!token)return;
+      try{
+        const list=await rpc("pending_reservation_invoice_events",{p_token:token});
+        render(list);
+        status.textContent=`آخرین بررسی: ${new Date().toLocaleTimeString("fa-IR")} · ${fa(list.length)} رویداد منتظر`;
+        for(const event of list){
+          const key=`${event.event_id}-${event.revision}`;
+          if(!notified.has(key)){showNotification(event);notified.add(key);}
+        }
+      }catch(error){
+        status.textContent=error.message||"اتصال به صف فاکتور برقرار نشد.";
+      }
+    }
+
+    function startPolling(){
+      tokenInput.value=token;
+      sessionStorage.setItem("beverly-manager-token",token);
+      document.getElementById("disconnect").hidden=false;
+      document.getElementById("connect").textContent="به‌روزرسانی";
+      clearInterval(timer);
+      poll();
+      timer=setInterval(poll,15000);
+    }
+
+    document.getElementById("connect").addEventListener("click",()=>{
+      token=tokenInput.value.trim();
+      if(!token){status.textContent="توکن همگام‌سازی را وارد کنید.";return;}
+      startPolling();
+    });
+    document.getElementById("disconnect").addEventListener("click",()=>{
+      clearInterval(timer);timer=null;token="";
+      sessionStorage.removeItem("beverly-manager-token");
+      tokenInput.value="";
+      document.getElementById("disconnect").hidden=true;
+      document.getElementById("connect").textContent="اتصال و شروع چک";
+      events.innerHTML='<div class="empty">اتصال قطع شد.</div>';
+      status.textContent="توکن از حافظهٔ تب حذف شد.";
+    });
+  </script>
+</body>
+</html>

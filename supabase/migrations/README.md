@@ -38,6 +38,14 @@ it with `POST /rest/v1/rpc/acknowledge_reservation_invoice_event`. Until that
 desktop-app integration is deployed, events remain safely queued in Supabase
 but do not appear as an in-app notification.
 
+The repository now also includes `manager.html`, a browser notification
+console for the invoice event queue. Open
+`https://<github-pages-host>/menu/manager.html`, enter the existing integration
+token once, allow browser notifications, and keep the tab open. The token is
+stored only in that tab's sessionStorage. It is never written into the page or
+GitHub repository. This is a fallback for notification handling until a native
+desktop app is available.
+
 The event's `balance_toman` is signed: a positive value is the amount still
 owed by the customer; a negative value is the amount the restaurant may owe
 back after checking the receipt. Treat customer-entered payments as unverified
