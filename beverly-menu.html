@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منوی کافه رستوران بورلی</title>
+<style>
+:root{--g:#1f3a2e;--g2:#2d5242;--bg:#f6f5ef;--ln:#d9d8cc;--tx:#1b1f1c;--mu:#6b7068;--ac:#9a7b3f}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:58px}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;line-height:1.7}
+header{background:var(--g);color:#fff;text-align:center;padding:26px 16px 20px}
+header h1{margin:0;font-size:26px;font-weight:700;letter-spacing:0}
+header p{margin:2px 0 0;font-size:13px;color:#cfd9d2}
+nav{position:sticky;top:0;z-index:5;background:var(--g2);display:flex;gap:6px;overflow-x:auto;padding:10px 12px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;color:#fff;text-decoration:none;font-size:14px;padding:4px 14px;border-radius:16px;border:1px solid #ffffff40}
+nav a:focus-visible,nav a:active{background:#fff;color:var(--g)}
+main{max-width:640px;margin:0 auto;padding:8px 16px 40px}
+section{margin-top:26px}
+h2{margin:0 0 4px;font-size:19px;color:var(--g);border-bottom:2px solid var(--ac);padding-bottom:4px}
+.note{font-size:12.5px;color:var(--mu);margin:2px 0}
+.it{display:flex;align-items:baseline;gap:8px;padding:9px 0;border-bottom:1px solid var(--ln)}
+.it b{font-weight:500;flex:0 1 auto}
+.it small{display:block;font-size:12px;color:var(--mu);font-weight:400}
+.it i{flex:1;border-bottom:1px dotted #b9b8aa;min-width:12px;transform:translateY(-4px)}
+.it span{flex:none;font-weight:700;color:var(--g);font-size:15px}
+.it span u{text-decoration:none;font-weight:400;font-size:11px;color:var(--mu);margin-right:3px}
+.fl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fl em{font-style:normal;font-size:14px;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:2px 12px}
+footer{text-align:center;font-size:12px;color:var(--mu);padding:0 16px 28px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><h1>کافه رستوران بورلی</h1><p>BEVERLY RESTAURANT</p></header>
+<nav id="nav"></nav>
+<main id="menu"></main>
+<footer>قیمت‌ها به تومان است</footer>
+<script>
+/* ویرایش منو: قیمت‌ها به «هزار تومان» نوشته شده‌اند. مثلاً 1100 یعنی ۱٬۱۰۰٬۰۰۰ تومان.
+   هر ردیف: ["نام", قیمت, "توضیح اختیاری"] */
+const M=[
+["پیتزاها","قطر پیتزاها ۳۲ سانتی‌متر",[["پیتزا مخصوص بورلی",1450],["پیتزا چیکن باربیکیو",1100],["پیتزا چانو",1400],["پیتزا سیر و استیک",1400],["پیتزا رست بیف",1300],["پیتزا پپرونی",1050],["پیتزا چیکن پستو",1250]]],
+["غذای ایرانی","",[["دیس شاهانه بورلی (۵ نفره)",7200,"برگ، کوبیده، جوجه، بال و ماهیچه، ۵ پرس برنج، ۵ عدد سوپ"],["دیس مخصوص (۳ نفره)",5400,"برگ، کوبیده، جوجه، بال و ماهیچه"],["چلو برگ مخصوص",2050],["چلو ماهیچه گوسفندی",2300],["چلو پس‌گردنی گوسفندی",2300],["چلو کباب بختیاری",1700],["چلو کوبیده مخصوص",1150],["چلو جوجه‌کباب مخصوص",950],["خوراک کوبیده",900],["خوراک جوجه",750],["بال و ماهیچه",700],["برنج ایرانی",250]]],
+["غذای فرنگی","",[["پاستا چیکن آلفردو",850],["پاستا بیف آلفردو",950],["سالاد سزار گریل",790],["سالاد سزار سوخاری",890]]],
+["استیک، سوخاری و کالزونه","",[["استیک چیکن",1150],["سوخاری ۲ تکه",720],["سوخاری ۳ تکه",870],["کالزونه (پیده) چیکن",1100],["کالزونه (پیده) رست بیف",1350]]],
+["برگر","",[["برگر مخصوص بورلی",1050],["ماشروم برگر",950],["چیز برگر",880],["کلاسیک برگر",850],["چیکن برگر",730]]],
+["پیش غذا","",[["سیب‌زمینی قارچ و بیکن",590],["سیب‌زمینی پنیری",490],["سیب‌زمینی کلاسیک",330],["سوپ خامه‌ای",200],["سالاد فصل",190],["سالاد کلم",250],["ماست و خیار",150],["زیتون سبز",200],["زیتون پرورده",280]]],
+["نوشیدنی گرم","",[["قهوه ترک",280],["اسپرسو اسپشیال",250],["لاته",320],["کاپوچینو",270],["آمریکانو اسپشیال",230],["موکا",280],["هات چاکلت",310],["وایت چاکلت",310],["کارامل ماکیاتو",290],["چای ماسالا",260]]],
+["نوشیدنی سرد","",[["آیس آمریکانو اسپشیال",260],["آیس لاته",270],["آیس موکا",270],["آفوگاتو",285],["بلک بری",260],["آیس کارامل ماکیاتو",275]]],
+["نوشیدنی طبیعی","",[["آب پرتقال",270],["آب آناناس",310],["آب هندوانه",175],["آب طالبی",240],["شیرموز",290],["آب انبه",330]]],
+["شیک‌ها","",[["شیک توت‌فرنگی",340],["شیک نوتلا",390],["شیک کارامل",340],["شیک کره بادام‌زمینی",360],["لوتوس",370],["شیک انبه",340],["شیک شکلاتی موز",380],["شیک اسپرسو",330],["معجون",480],["بستنی مخصوص بورلی",450]]],
+["اسموتی‌ها","",[["توت‌فرنگی آناناس",340],["پرتقال انبه",320],["پرتقال آناناس",290],["استوایی",370],["موز ملون",330]]],
+["موکتل‌ها","",[["بلوهاوایی",310],["موهیتو",280],["لیموناد",260],["انبه",300],["بلوبری",310],["استوایی",350]]],
+["دسرها","",[["تیرامیسو",280],["کیک خیس شکلاتی",290],["چیزکیک نوتلا",310],["کیک پسته‌ای",320]]],
+["نوشیدنی","",[["نوشابه فلزی",100],["دلستر فلزی",140],["دوغ فلزی",110],["آب معدنی",50],["آب معدنی شیشه‌ای",70]]],
+["چایخانه","",[["سرویس معمولی",575],["سرویس VIP",745],["چای قوری",250]]],
+["دمنوش و چای","",[["میکس زعفرانی",350],["چای بابونه",170],["گل‌گاوزبان",180]]],
+["قلیان","",[["قلیان سرویس معمولی",1150],["قلیان سرویس VIP",1490],["تعویض سری قلیان",null]],
+["مخصوص بورلی","مسکو بستنی","شیهای مسکو","لیدی کلیر","شیخ مانی","لاو","بیسکوییت","پرتقال نعناع","لیمو نعناع","آلو یخ","دو سیب","دوسیب آلبالو","موهیتو","آدامس دارچین","آدامس نعناع","آیس کریم بری","نعناع","نعناع یخ","بستنی زعفران","هندوانه یخ","شراب","انبه شاد","آمازون","دراگون","دژاوو"]]
+];
+const fa=n=>(n*1000).toLocaleString("fa-IR");
+const nav=document.getElementById("nav"),menu=document.getElementById("menu");
+M.forEach(([t,note,items,flv],i)=>{
+  nav.insertAdjacentHTML("beforeend",`<a href="#s${i}">${t}</a>`);
+  let h=`<section id="s${i}"><h2>${t}</h2>`+(note?`<p class="note">${note}</p>`:"");
+  items.forEach(([n,p,d])=>{
+    h+=`<div class="it"><b>${n}${d?`<small>${d}</small>`:""}</b><i></i>`+(p==null?"":`<span>${fa(p)}<u>تومان</u></span>`)+`</div>`;
+  });
+  if(flv)h+=`<p class="note" style="margin-top:12px">طعم‌ها:</p><div class="fl">`+flv.map(x=>`<em>${x}</em>`).join("")+`</div>`;
+  menu.insertAdjacentHTML("beforeend",h+"</section>");
+});
+</script>
+</body>
+</html>
