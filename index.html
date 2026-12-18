@@ -41,6 +41,8 @@ h2:after{content:"";flex:1;height:1px;background:linear-gradient(270deg,#c9a96a8
 .orn b{width:6px;height:6px;background:var(--au);transform:rotate(45deg)}
 .hint{margin:46px 0 0;font-size:13px;color:var(--mu)}
 .hint:after{content:" ›";color:var(--au);display:inline-block;animation:nd 1.6s ease-in-out infinite}
+.reserve-link{display:inline-block;margin-top:18px;padding:8px 22px;border:1px solid #c9a96a99;border-radius:999px;color:var(--au);text-decoration:none;font-size:14px}
+.reserve-link:focus-visible{outline:2px solid var(--au);outline-offset:3px}
 @keyframes nd{50%{transform:translateX(8px)}}
 #bar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 14px calc(6px + env(safe-area-inset-bottom,0px));background:#0b160f;border-top:1px solid var(--ln)}
 #bar button{width:46px;height:40px;border:1px solid #c9a96a55;border-radius:999px;background:none;color:var(--au);font-size:24px;line-height:1;cursor:pointer}
@@ -80,7 +82,7 @@ const fa=n=>(n*1000).toLocaleString("fa-IR"),f=n=>n.toLocaleString("fa-IR");
 const nav=document.getElementById("nav"),book=document.getElementById("book"),ct=document.getElementById("ct"),pv=document.getElementById("pv"),nx=document.getElementById("nx");
 const pages=[],links=[];
 const mk=h=>{const d=document.createElement("div");d.className="pg";d.innerHTML='<div class="in">'+h+'</div>';book.appendChild(d);pages.push(d)};
-mk(`<div class="cv"><svg viewBox="0 0 60 70" fill="none" stroke="#c9a96a" stroke-width="1.5"><path d="M30 3 55 12v24c0 16-11 26-25 31C16 62 5 52 5 36V12z"/><path d="M30 8 50 15v21c0 13-9 21-20 26C19 57 10 49 10 36V15z" stroke-width=".6"/><text x="30" y="47" text-anchor="middle" font-family="Georgia,serif" font-size="32" fill="#c9a96a" stroke="none">B</text></svg><h1>BEVERLY</h1><p class="r">RESTAURANT</p><p class="fa">کافه رستوران بورلی</p><div class="orn"><b></b></div><p class="hint">برای ورق زدن، صفحه را به سمت راست بکشید</p></div>`);
+mk(`<div class="cv"><svg viewBox="0 0 60 70" fill="none" stroke="#c9a96a" stroke-width="1.5"><path d="M30 3 55 12v24c0 16-11 26-25 31C16 62 5 52 5 36V12z"/><path d="M30 8 50 15v21c0 13-9 21-20 26C19 57 10 49 10 36V15z" stroke-width=".6"/><text x="30" y="47" text-anchor="middle" font-family="Georgia,serif" font-size="32" fill="#c9a96a" stroke="none">B</text></svg><h1>BEVERLY</h1><p class="r">RESTAURANT</p><p class="fa">کافه رستوران بورلی</p><div class="orn"><b></b></div><p class="hint">برای ورق زدن، صفحه را به سمت راست بکشید</p><a class="reserve-link" href="./booking.html">رزرو آنلاین میز</a></div>`);
 M.forEach(([t,note,items,flv],i)=>{
   const b=document.createElement("button");b.textContent=t;b.onclick=()=>go(i+1);nav.appendChild(b);links.push(b);
   let h=`<h2>${t}</h2>`+(note?`<p class="note">${note}</p>`:"");
