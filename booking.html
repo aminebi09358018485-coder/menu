@@ -42,6 +42,9 @@
     #ticket .danger{background:#a7443b;color:white}
     .actions{display:flex;gap:8px;margin-top:12px}
     .actions button{flex:1}
+    .copy-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .copy-actions button{min-height:40px;padding:6px 12px;font-size:14px}
+    #copy-result{min-height:24px;color:var(--ok);font-size:13px}
     #lookup{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
     #lookup h2{font-size:18px;color:var(--gold)}
     #lookup-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
@@ -91,9 +94,15 @@
       <h2>کافه رستوران بورلی</h2>
       <p class="thanks">از اینکه مجموعه‌ی ما را برای لحظات خود انتخاب کردید سپاسگزاریم</p>
       <div id="ticket-code" class="code"></div>
+      <div class="copy-actions"><button id="copy-booking-code" type="button">کپی شماره پیگیری</button></div>
       <div id="ticket-state" class="state"></div>
       <div id="ticket-details" class="details"></div>
       <div id="ticket-payment" class="payment" hidden></div>
+      <div id="payment-copy-actions" class="copy-actions" hidden>
+        <button id="copy-card-number" type="button">کپی شماره کارت</button>
+        <button id="copy-payment-info" type="button">کپی اطلاعات واریز</button>
+      </div>
+      <p id="copy-result" role="status" aria-live="polite"></p>
       <p id="ticket-note" class="note" hidden></p>
       <section id="ticket-actions" hidden>
         <p id="cancel-secret-help" class="note" hidden>این کد محرمانه فقط برای صاحب رزرو است. آن را نگه دارید و با دیگران به اشتراک نگذارید؛ برای لغو رزرو به آن نیاز دارید.</p>
@@ -215,6 +224,7 @@
       const payment = document.getElementById("ticket-payment");
       payment.hidden = !["pending", "reserved", "busy", "settled"].includes(data.status) || !data.payment_info;
       payment.textContent = payment.hidden ? "" : `اطلاعات واریز\n${data.payment_info}`;
+      document.getElementById("payment-copy-actions").hidden = payment.hidden;
       const ticketActions = document.getElementById("ticket-actions");
       const canCancel = ["pending", "reserved", "busy", "settled"].includes(data.status);
       const hasCancelSecret = !!data.has_cancel_secret || !!activeCancelToken;
@@ -234,6 +244,49 @@
         : data.has_payment_receipt ? "تصویر رسید واریز دریافت شد." : "";
       document.getElementById("cancel-token").value = activeCancelToken || document.getElementById("cancel-token").value;
     }
+
+    async function copyText(value, successMessage) {
+      const result = document.getElementById("copy-result");
+      try {
+        await navigator.clipboard.writeText(value);
+        result.textContent = successMessage;
+      } catch (_) {
+        const field = document.createElement("textarea");
+        field.value = value;
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.append(field);
+        field.select();
+        const copied = document.execCommand("copy");
+        field.remove();
+        result.textContent = copied ? successMessage : "کپی خودکار ممکن نشد؛ متن را انتخاب و کپی کنید.";
+      }
+    }
+
+    document.getElementById("copy-booking-code").addEventListener("click", () => {
+      if (activeTicket?.code) copyText(activeTicket.code, "شماره پیگیری کپی شد.");
+    });
+
+    document.getElementById("copy-payment-info").addEventListener("click", () => {
+      if (activeTicket?.payment_info) copyText(activeTicket.payment_info, "اطلاعات واریز کپی شد.");
+    });
+
+    document.getElementById("copy-card-number").addEventListener("click", () => {
+      if (!activeTicket?.payment_info) return;
+      const normalizeDigits = value => digits(value).replace(/[٠-٩]/g, char => String("٠١٢٣٤٥٦٧٨٩".indexOf(char)));
+      const lines = activeTicket.payment_info.split(/\r?\n/);
+      const cardLine = lines.find(line => /کارت/i.test(line));
+      const source = cardLine || lines.find(line => {
+        const compact = normalizeDigits(line).replace(/\D/g, "");
+        return compact.length === 16;
+      });
+      const cardNumber = source && normalizeDigits(source).replace(/\D/g, "").match(/\d{16}/)?.[0];
+      if (!cardNumber) {
+        document.getElementById("copy-result").textContent = "شماره کارت ۱۶ رقمی در اطلاعات واریز پیدا نشد؛ از «کپی اطلاعات واریز» استفاده کنید.";
+        return;
+      }
+      copyText(cardNumber, "شماره کارت کپی شد.");
+    });
 
     async function lookup(code, phone) {
       const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/reservation_status`, {
