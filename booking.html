@@ -37,12 +37,23 @@
     #ticket .terms{font-size:12px;color:var(--muted)}
     .actions{display:flex;gap:8px;margin-top:12px}
     .actions button{flex:1}
+    #invoice-builder{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);text-align:right}
+    #invoice-builder[hidden]{display:none}
+    #invoice-builder h3{margin:0;color:var(--gold);font-size:18px}
+    #invoice-builder .notice{font-size:13px;color:var(--muted)}
+    #order-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .order-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border:1px solid #ffffff20;border-radius:8px;font-size:12px}
+    .order-item input{width:60px;min-height:38px}
+    .invoice-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+    .invoice-total{margin-top:12px;padding:10px;border:1px solid #c9a96a66;border-radius:10px;white-space:pre-line}
+    .invoice-actions{display:flex;gap:8px;margin-top:10px}
+    .invoice-actions button{flex:1}
     #lookup{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
     #lookup h2{font-size:18px;color:var(--gold)}
     #lookup-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
     #lookup-form input,#lookup-form button{min-width:0}
     .back{text-align:center;margin:14px 0 0;font-size:13px}
-    @media(max-width:520px){main{margin:12px auto;padding:18px}.row{grid-template-columns:1fr}#lookup-form{grid-template-columns:1fr}.actions{flex-direction:column}}
+    @media(max-width:520px){main{margin:12px auto;padding:18px}.row,.invoice-fields,#order-list{grid-template-columns:1fr}#lookup-form{grid-template-columns:1fr}.actions,.invoice-actions{flex-direction:column}}
   </style>
 </head>
 <body>
@@ -89,6 +100,21 @@
       <div id="ticket-state" class="state"></div>
       <div id="ticket-details" class="details"></div>
       <div id="ticket-payment" class="payment" hidden></div>
+      <section id="invoice-builder" hidden>
+        <h3>سفارش اختیاری و فاکتور کارت‌پستالی</h3>
+        <p class="notice">سفارش و رسید در سامانه ذخیره نمی‌شوند. فاکتور را بسازید و با دکمهٔ اشتراک‌گذاری، خودتان مدیر را به‌عنوان گیرنده انتخاب کنید. پیش‌پرداخت رزرو به فاکتور اضافه می‌شود؛ مبلغ پرداختی از جمع کسر خواهد شد.</p>
+        <div id="order-list"></div>
+        <div class="invoice-fields">
+          <label>مبلغ واریزی (تومان)<input id="invoice-paid" type="number" min="0" step="1000" value="0"></label>
+          <label>پیوست رسید (تصویر یا PDF)<input id="invoice-receipt" type="file" accept="image/*,.pdf"></label>
+        </div>
+        <div id="invoice-total" class="invoice-total" aria-live="polite"></div>
+        <p id="invoice-status" class="notice" role="status" aria-live="polite"></p>
+        <div class="invoice-actions">
+          <button id="download-invoice" type="button">دانلود فاکتور</button>
+          <button id="share-invoice" type="button">ارسال فاکتور و رسید به مدیر</button>
+        </div>
+      </section>
       <p class="terms">در صورت لغو رزرو کمتر از ۲۴ ساعت مانده به زمان آن، وجه واریزی مسترد نمی‌شود.</p>
       <div class="actions"><button id="save-ticket" type="button">دانلود کارت رزرو</button><button id="share-ticket" type="button">اشتراک‌گذاری کارت</button></div>
     </section>
@@ -103,6 +129,7 @@
     </section>
     <p class="back"><a href="./">بازگشت به منوی کافه</a></p>
   </main>
+  <script src="./menu-data.js"></script>
   <script>
     const SUPABASE_URL = "https://ydtugnyiiiwwwctzkftj.supabase.co";
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlkdHVnbnlpaWl3d3djdHprZnRqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1ODUzNjMsImV4cCI6MjExMzE2MTM2M30.tvoceDUrGZ6zz8AZpFthLB4_FjkcoOC7xyaemXd6qWA";
@@ -152,6 +179,172 @@
     const displayTime = minute => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
     const phoneValue = value => digits(value).replace(/[^\d+]/g, "");
     const formatDate = value => jalali(new Date(`${value}T12:00:00`));
+    const toman = amount => `${Math.round(amount).toLocaleString("fa-IR")} تومان`;
+    const orderList = document.getElementById("order-list");
+    const orderChoices = M.flatMap(([category,,items]) =>
+      items.filter(([,price]) => price != null).map(([name,price]) => ({category,name,price:price*1000}))
+    );
+
+    orderChoices.forEach((item,index) => {
+      const row = document.createElement("label");
+      row.className = "order-item";
+      const title = document.createElement("span");
+      title.textContent = `${item.name} · ${item.category} · ${toman(item.price)}`;
+      const quantity = document.createElement("input");
+      quantity.type = "number";
+      quantity.min = "0";
+      quantity.max = "20";
+      quantity.step = "1";
+      quantity.value = "0";
+      quantity.dataset.index = String(index);
+      quantity.setAttribute("aria-label", `تعداد ${item.name}`);
+      quantity.addEventListener("input", updateInvoiceTotal);
+      row.append(title,quantity);
+      orderList.append(row);
+    });
+
+    function selectedOrder() {
+      return [...orderList.querySelectorAll("input")].flatMap(input => {
+        const quantity = Math.min(20,Math.max(0,Number(input.value)||0));
+        const item = orderChoices[Number(input.dataset.index)];
+        return quantity && item ? [{...item,quantity,total:item.price*quantity}] : [];
+      });
+    }
+
+    function getInvoiceAmounts() {
+      const foodTotal = selectedOrder().reduce((sum,item) => sum + item.total,0);
+      const deposit = Math.round((Number(activeTicket?.required_deposit)||0)/10);
+      const total = foodTotal + deposit;
+      const paid = Math.max(0,Number(document.getElementById("invoice-paid").value)||0);
+      return {foodTotal,deposit,total,paid,balance:total-paid};
+    }
+
+    function updateInvoiceTotal() {
+      const {foodTotal,deposit,total,paid,balance} = getInvoiceAmounts();
+      const balanceText = balance > 0 ? `مانده: ${toman(balance)}`
+        : balance < 0 ? `مبلغ قابل بازپرداخت پس از تأیید مدیر: ${toman(Math.abs(balance))}`
+        : "مانده: صفر تومان";
+      document.getElementById("invoice-total").textContent =
+        `جمع سفارش: ${toman(foodTotal)}\nبیعانه رزرو: ${toman(deposit)}\nجمع فاکتور: ${toman(total)}\nواریزی ثبت‌شده: ${toman(paid)}\n${balanceText}`;
+    }
+
+    document.getElementById("invoice-paid").addEventListener("input",updateInvoiceTotal);
+
+    function invoiceDeadline() {
+      const bookingTime = new Date(`${activeTicket.day}T00:00:00`);
+      bookingTime.setMinutes(Number(activeTicket.start_minute)||0);
+      return bookingTime.getTime()-3*60*60*1000;
+    }
+
+    function invoiceDetails() {
+      if (!activeTicket) throw new Error("ابتدا رزرو خود را پیگیری کنید.");
+      if (Date.now() >= invoiceDeadline()) throw new Error("مهلت ویرایش فاکتور، سه ساعت پیش از رزرو، تمام شده است.");
+      const receipt = document.getElementById("invoice-receipt").files[0] || null;
+      if (receipt && receipt.size > 5*1024*1024) throw new Error("حجم رسید باید کمتر از ۵ مگابایت باشد.");
+      const amounts = getInvoiceAmounts();
+      if (amounts.paid > 0 && !receipt) throw new Error("برای مبلغ واریزی، تصویر رسید را پیوست کنید.");
+      return {receipt,amounts,items:selectedOrder()};
+    }
+
+    async function makeInvoiceImage() {
+      const {amounts,items} = invoiceDetails();
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = Math.max(1350,700+items.length*64);
+      const ctx = canvas.getContext("2d");
+      const background = ctx.createLinearGradient(0,0,1080,canvas.height);
+      background.addColorStop(0,"#173527");
+      background.addColorStop(1,"#07100b");
+      ctx.fillStyle = background;
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.strokeStyle = "#c9a96a";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(42,42,996,canvas.height-84);
+      ctx.direction = "rtl";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#c9a96a";
+      ctx.font = "bold 48px Tahoma";
+      ctx.fillText("فاکتور رزرو | کافه رستوران بورلی",540,125);
+      ctx.fillStyle = "#f2ece0";
+      ctx.font = "30px Tahoma";
+      ctx.fillText(`کد پیگیری: ${activeTicket.code}`,540,185);
+      ctx.fillText(`${activeTicket.name} · ${formatDate(activeTicket.day)} · ${displayTime(activeTicket.start_minute)}`,540,235);
+      ctx.textAlign = "right";
+      ctx.font = "28px Tahoma";
+      let y = 320;
+      items.forEach(item => {
+        ctx.fillText(`${item.name} × ${persianNumber(item.quantity)}`,930,y);
+        ctx.textAlign = "left";
+        ctx.fillText(toman(item.total),150,y);
+        ctx.textAlign = "right";
+        y += 62;
+      });
+      const lines = [
+        ["جمع سفارش",amounts.foodTotal],
+        ["بیعانه رزرو",amounts.deposit],
+        ["جمع فاکتور",amounts.total],
+        ["واریزی اعلام‌شده",amounts.paid],
+        [amounts.balance < 0 ? "مبلغ قابل بازپرداخت پس از تأیید" : "مانده",Math.abs(amounts.balance)]
+      ];
+      y += 30;
+      lines.forEach(([label,value]) => {
+        ctx.fillText(label,930,y);
+        ctx.textAlign = "left";
+        ctx.fillText(toman(value),150,y);
+        ctx.textAlign = "right";
+        y += 58;
+      });
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#93a699";
+      ctx.font = "22px Tahoma";
+      ctx.fillText("رسید و مبالغ باید توسط مدیریت بررسی و تأیید شوند.",540,canvas.height-120);
+      ctx.fillText("این فاکتور تا سه ساعت پیش از زمان رزرو قابل ویرایش است.",540,canvas.height-78);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/png"));
+      if (!blob) throw new Error("ساخت تصویر فاکتور ممکن نشد.");
+      return blob;
+    }
+
+    async function shareInvoice() {
+      const {receipt} = invoiceDetails();
+      const blob = await makeInvoiceImage();
+      const files = [new File([blob],`${activeTicket.code}-invoice.png`,{type:"image/png"})];
+      if (receipt) files.push(receipt);
+      if (navigator.canShare?.({files}) && navigator.share) {
+        await navigator.share({files,title:"فاکتور رزرو بورلی",text:`فاکتور رزرو ${activeTicket.code}`});
+        document.getElementById("invoice-status").textContent = "فایل‌ها برای اشتراک‌گذاری آماده شد؛ گیرندهٔ مدیر را انتخاب کنید.";
+      } else {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `${activeTicket.code}-invoice.png`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href),1000);
+        document.getElementById("invoice-status").textContent = "اشتراک فایل در این مرورگر پشتیبانی نمی‌شود؛ تصویر فاکتور دانلود شد. رسید را جداگانه برای مدیر بفرستید.";
+      }
+    }
+
+    document.getElementById("download-invoice").addEventListener("click",async () => {
+      const status = document.getElementById("invoice-status");
+      try {
+        const blob = await makeInvoiceImage();
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `${activeTicket.code}-invoice.png`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href),1000);
+        status.textContent = "فاکتور دانلود شد؛ برای ارسال به مدیر از دکمهٔ اشتراک‌گذاری استفاده کنید.";
+      } catch (error) {
+        status.textContent = error.message || "ساخت فاکتور انجام نشد.";
+      }
+    });
+
+    document.getElementById("share-invoice").addEventListener("click",async () => {
+      const status = document.getElementById("invoice-status");
+      try {
+        await shareInvoice();
+      } catch (error) {
+        if (error.name !== "AbortError") status.textContent = error.message || "اشتراک‌گذاری انجام نشد.";
+      }
+    });
 
     function renderTicket(data) {
       activeTicket = data;
@@ -186,6 +379,21 @@
       const payment = document.getElementById("ticket-payment");
       payment.hidden = !(data.status === "reserved" || data.status === "busy" || data.status === "settled") || !data.payment_info;
       payment.textContent = payment.hidden ? "" : `اطلاعات واریز\n${data.payment_info}`;
+      const invoiceBuilder = document.getElementById("invoice-builder");
+      const confirmed = ["reserved","busy","settled"].includes(data.status);
+      invoiceBuilder.hidden = !confirmed;
+      if (confirmed) {
+        const locked = Date.now() >= invoiceDeadline();
+        orderList.querySelectorAll("input").forEach(input => { input.disabled = locked; });
+        document.getElementById("invoice-paid").disabled = locked;
+        document.getElementById("invoice-receipt").disabled = locked;
+        document.getElementById("download-invoice").disabled = locked;
+        document.getElementById("share-invoice").disabled = locked;
+        document.getElementById("invoice-status").textContent = locked
+          ? "مهلت ویرایش فاکتور به پایان رسیده است."
+          : "مدیر پس از دریافت فاکتور و رسید، مبلغ نهایی یا بازپرداخت را تأیید می‌کند.";
+        updateInvoiceTotal();
+      }
     }
 
     async function lookup(code, phone) {
