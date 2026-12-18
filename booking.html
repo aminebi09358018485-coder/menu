@@ -201,7 +201,7 @@
         ["ساعت", displayTime(data.start_minute)],
         ["تعداد نفرات", persianNumber(data.guests)],
         ...(data.table_no ? [["میز", persianNumber(data.table_no)]] : []),
-        ["مبلغ بیعانه", `${persianNumber(Math.round((data.required_deposit || 0) / 10).toLocaleString("en-US"))} تومان`]
+        ["مبلغ بیعانه‌ی قابل‌واریز", `${persianNumber(Math.round((data.required_deposit || 0) / 10).toLocaleString("en-US"))} تومان`]
       ];
       document.getElementById("ticket-details").replaceChildren(...fields.map(([label, value]) => {
         const cell = document.createElement("div");
@@ -495,7 +495,7 @@
         `ساعت: ${displayTime(activeTicket.start_minute)}`,
         `تعداد نفرات: ${persianNumber(activeTicket.guests)}`,
         ...(activeTicket.table_no ? [`میز: ${persianNumber(activeTicket.table_no)}`] : []),
-        `بیعانه: ${persianNumber(Math.round((activeTicket.required_deposit || 0) / 10).toLocaleString("en-US"))} تومان`
+        `مبلغ بیعانه‌ی قابل‌واریز: ${persianNumber(Math.round((activeTicket.required_deposit || 0) / 10).toLocaleString("en-US"))} تومان`
       ];
       if (activeTicket.payment_info && ["reserved", "busy", "settled"].includes(activeTicket.status)) {
         lines.push(...activeTicket.payment_info.split("\n").filter(Boolean).map(line => `واریز: ${line}`));
