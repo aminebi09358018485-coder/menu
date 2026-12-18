@@ -35,6 +35,11 @@
     #ticket .details small{display:block;color:var(--muted)}
     #ticket .payment{margin-top:12px;padding:10px;border:1px dashed var(--gold);border-radius:10px;white-space:pre-wrap}
     #ticket .terms{font-size:12px;color:var(--muted)}
+    #ticket .note{font-size:13px;color:var(--muted)}
+    #ticket textarea{width:100%;min-height:84px;padding:9px;border:1px solid #46604f;border-radius:9px;background:#09130d;color:var(--text);font:inherit}
+    #ticket input[type=file]{font-size:13px}
+    #ticket .private-code{direction:ltr;user-select:all;overflow-wrap:anywhere;color:var(--gold);font-weight:700}
+    #ticket .danger{background:#a7443b;color:white}
     .actions{display:flex;gap:8px;margin-top:12px}
     .actions button{flex:1}
     #lookup{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
@@ -49,7 +54,7 @@
   <main>
     <header>
       <h1>رزرو میز بورلی</h1>
-      <p>درخواست شما برای تأیید مدیر ثبت می‌شود. در صورت تأیید، شماره میز و اطلاعات واریز در کارت رزرو نمایش داده خواهد شد.</p>
+      <p>لطفاً پس از ثبت درخواست، بیعانه را به اطلاعات واریز نمایش‌داده‌شده پرداخت و شماره پیگیری یا تصویر رسید را ارسال کنید. رزرو پس از بررسی مدیر قطعی می‌شود.</p>
     </header>
     <form id="booking-form">
       <label>نام و نام خانوادگی
@@ -89,6 +94,28 @@
       <div id="ticket-state" class="state"></div>
       <div id="ticket-details" class="details"></div>
       <div id="ticket-payment" class="payment" hidden></div>
+      <p id="ticket-note" class="note" hidden></p>
+      <section id="ticket-actions" hidden>
+        <p id="cancel-secret-help" class="note" hidden>این کد محرمانه فقط برای صاحب رزرو است. آن را نگه دارید و با دیگران به اشتراک نگذارید؛ برای لغو رزرو به آن نیاز دارید.</p>
+        <div id="cancel-secret-value" class="private-code" hidden></div>
+        <p id="cancel-unavailable-note" class="note" hidden>این رزرو پیش از فعال‌شدن کد لغو ثبت شده است؛ برای لغو با کافه تماس بگیرید.</p>
+        <label id="cancel-secret-label" hidden>کد محرمانه لغو
+          <input id="cancel-token" type="password" autocomplete="off" maxlength="32" dir="ltr">
+        </label>
+        <button id="copy-cancel-token" type="button" hidden>کپی کد محرمانه لغو</button>
+        <div id="proof-form" hidden>
+          <p class="note">برای بررسی سریع‌تر، شماره پیگیری واریز یا عکس رسید را ثبت کنید. دست‌کم یکی از این دو را وارد کنید؛ پیامک ارسال نمی‌شود.</p>
+          <label>شماره پیگیری واریز یا توضیحات (اختیاری)
+            <textarea id="payment-note" maxlength="300"></textarea>
+          </label>
+          <label>عکس رسید (اختیاری، حداکثر ۸ مگابایت؛ تصویر فشرده می‌شود)
+            <input id="payment-receipt" type="file" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <button id="submit-payment-proof" type="button">ارسال اطلاعات واریز</button>
+          <p id="proof-result" role="status"></p>
+        </div>
+        <button id="cancel-booking" class="danger" type="button" hidden>لغو درخواست / رزرو</button>
+      </section>
       <p class="terms">در صورت لغو رزرو کمتر از ۲۴ ساعت مانده به زمان آن، وجه واریزی مسترد نمی‌شود.</p>
       <div class="actions"><button id="save-ticket" type="button">دانلود کارت رزرو</button><button id="share-ticket" type="button">اشتراک‌گذاری کارت</button></div>
     </section>
@@ -145,6 +172,8 @@
     updateTimes();
     let activeCode = "";
     let activePhone = "";
+    let activeCancelToken = "";
+    let activeCancelCode = "";
     let activeTicket = null;
     let pollTimer = null;
     const ticket = document.getElementById("ticket");
@@ -184,8 +213,26 @@
         return cell;
       }));
       const payment = document.getElementById("ticket-payment");
-      payment.hidden = !(data.status === "reserved" || data.status === "busy" || data.status === "settled") || !data.payment_info;
+      payment.hidden = !["pending", "reserved", "busy", "settled"].includes(data.status) || !data.payment_info;
       payment.textContent = payment.hidden ? "" : `اطلاعات واریز\n${data.payment_info}`;
+      const ticketActions = document.getElementById("ticket-actions");
+      const canCancel = ["pending", "reserved", "busy", "settled"].includes(data.status);
+      const hasCancelSecret = !!data.has_cancel_secret || !!activeCancelToken;
+      ticketActions.hidden = !canCancel;
+      document.getElementById("cancel-secret-help").hidden = !activeCancelToken;
+      document.getElementById("cancel-secret-value").hidden = !activeCancelToken;
+      document.getElementById("cancel-secret-value").textContent = activeCancelToken ? `کد محرمانه: ${activeCancelToken}` : "";
+      document.getElementById("cancel-secret-label").hidden = !canCancel || !hasCancelSecret;
+      document.getElementById("copy-cancel-token").hidden = !activeCancelToken;
+      document.getElementById("cancel-booking").hidden = !canCancel || !hasCancelSecret;
+      document.getElementById("cancel-unavailable-note").hidden = !canCancel || hasCancelSecret;
+      document.getElementById("proof-form").hidden = !hasCancelSecret || !["pending", "reserved", "busy"].includes(data.status);
+      const paymentNote = document.getElementById("ticket-note");
+      paymentNote.hidden = !data.payment_note && !data.has_payment_receipt;
+      paymentNote.textContent = data.payment_note
+        ? `اطلاعات واریز ثبت‌شده: ${data.payment_note}${data.has_payment_receipt ? " — تصویر رسید نیز دریافت شد." : ""}`
+        : data.has_payment_receipt ? "تصویر رسید واریز دریافت شد." : "";
+      document.getElementById("cancel-token").value = activeCancelToken || document.getElementById("cancel-token").value;
     }
 
     async function lookup(code, phone) {
@@ -202,6 +249,12 @@
       if (!response.ok) throw new Error(data.message || data.error || "رزرو پیدا نشد.");
       activeCode = code;
       activePhone = phone;
+      if (activeCancelCode !== code) {
+        activeCancelToken = "";
+        document.getElementById("cancel-token").value = "";
+        activeCancelCode = code;
+        try { activeCancelToken = sessionStorage.getItem(`beverly-cancel-${code}`) || ""; } catch (_) {}
+      }
       renderTicket(data);
       return data;
     }
@@ -262,6 +315,10 @@
         result.className = "success";
         activeCode = data.code;
         activePhone = payload.p_phone;
+        activeCancelToken = data.cancel_token;
+        activeCancelCode = data.code;
+        document.getElementById("cancel-token").value = activeCancelToken;
+        try { sessionStorage.setItem(`beverly-cancel-${data.code}`, activeCancelToken); } catch (_) {}
         await refreshTicket();
         if (pollTimer) clearInterval(pollTimer);
         pollTimer = setInterval(refreshTicket, 30000);
@@ -271,6 +328,135 @@
         result.className = "error";
       } finally {
         submit.disabled = false;
+      }
+    });
+
+    document.getElementById("copy-cancel-token").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(activeCancelToken);
+        document.getElementById("proof-result").textContent = "کد محرمانه کپی شد؛ آن را در جای امن نگه دارید.";
+      } catch (_) {
+        document.getElementById("proof-result").textContent = "کد محرمانه را از متن بالای کارت یادداشت کنید.";
+      }
+    });
+
+    async function compressedReceipt(file) {
+      if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
+        throw new Error("یک تصویر معتبر با حجم کمتر از ۸ مگابایت انتخاب کنید.");
+      }
+      const image = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error("خواندن تصویر رسید ممکن نشد."));
+          image.src = objectUrl;
+        });
+        if (image.naturalWidth * image.naturalHeight > 25000000) {
+          throw new Error("ابعاد تصویر رسید بیش از حد بزرگ است؛ تصویر کوچک‌تری انتخاب کنید.");
+        }
+        const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.82, 0.68, 0.52, 0.4]) {
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+          if (blob && blob.size <= 500 * 1024) {
+            const dataUrl = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = () => reject(new Error("آماده‌سازی تصویر رسید انجام نشد."));
+              reader.readAsDataURL(blob);
+            });
+            return dataUrl.split(",")[1];
+          }
+        }
+        throw new Error("حجم تصویر پس از فشرده‌سازی هنوز زیاد است؛ تصویر کوچک‌تری انتخاب کنید.");
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
+    document.getElementById("submit-payment-proof").addEventListener("click", async () => {
+      const button = document.getElementById("submit-payment-proof");
+      const status = document.getElementById("proof-result");
+      const note = document.getElementById("payment-note").value.trim();
+      const file = document.getElementById("payment-receipt").files[0];
+      activeCancelToken = document.getElementById("cancel-token").value.trim().toLowerCase() || activeCancelToken;
+      status.textContent = "";
+      if (!activeCancelToken) {
+        status.textContent = "برای امنیت، کد محرمانه‌ی لغو را وارد کنید.";
+        document.getElementById("cancel-token").focus();
+        return;
+      }
+      if (!note && !file) {
+        status.textContent = "شماره پیگیری واریز یا تصویر رسید را وارد کنید.";
+        return;
+      }
+      button.disabled = true;
+      try {
+        const receipt = file ? await compressedReceipt(file) : "";
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_reservation_payment`, {
+          method: "POST",
+          headers: {
+            "apikey": SUPABASE_KEY,
+            "Authorization": `Bearer ${SUPABASE_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            p_code: activeCode,
+            p_phone: activePhone,
+            p_cancel_token: activeCancelToken,
+            p_payment_note: note,
+            p_receipt_base64: receipt
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || data.error || "ثبت اطلاعات واریز انجام نشد.");
+        await refreshTicket();
+        status.textContent = "اطلاعات واریز برای بررسی مدیر ارسال شد.";
+        document.getElementById("payment-receipt").value = "";
+      } catch (error) {
+        status.textContent = error.message || "ارسال رسید انجام نشد.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("cancel-booking").addEventListener("click", async () => {
+      const status = document.getElementById("lookup-result");
+      activeCancelToken = document.getElementById("cancel-token").value.trim().toLowerCase() || activeCancelToken;
+      if (!activeCancelToken) {
+        document.getElementById("cancel-token").type = "text";
+        document.getElementById("cancel-token-label").hidden = false;
+        status.textContent = "کد محرمانه‌ی لغو را وارد کنید؛ بدون آن کسی نمی‌تواند رزرو را لغو کند.";
+        document.getElementById("cancel-token").focus();
+        return;
+      }
+      if (!confirm("درخواست لغو شود؟ اگر کمتر از ۲۴ ساعت تا زمان رزرو مانده باشد، وجه واریزی مسترد نمی‌شود.")) return;
+      try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cancel_reservation`, {
+          method: "POST",
+          headers: {
+            "apikey": SUPABASE_KEY,
+            "Authorization": `Bearer ${SUPABASE_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            p_code: activeCode,
+            p_phone: activePhone,
+            p_cancel_token: activeCancelToken
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || data.error || "لغو رزرو انجام نشد.");
+        status.textContent = data.non_refundable
+          ? "رزرو لغو شد. طبق شرایط، بیعانه در فاصله‌ی کمتر از ۲۴ ساعت مسترد نمی‌شود."
+          : "رزرو لغو شد. برای هماهنگی بازپرداخت با مجموعه تماس بگیرید.";
+        await refreshTicket();
+      } catch (error) {
+        status.textContent = error.message || "لغو رزرو انجام نشد.";
       }
     });
 
@@ -329,6 +515,7 @@
       ctx.font = "25px Tahoma";
       ctx.fillText("لغو کمتر از ۲۴ ساعت مانده به رزرو: وجه واریزی مسترد نمی‌شود.", 540, 1115);
       ctx.fillText("برای پیگیری، شماره رزرو و شماره تماس ثبت‌شده را نگه دارید.", 540, 1170);
+      ctx.fillText("کد محرمانه‌ی لغو را جداگانه و امن نگه دارید؛ روی این کارت درج نمی‌شود.", 540, 1225);
       return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
     }
 
