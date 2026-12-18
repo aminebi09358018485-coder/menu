@@ -42,8 +42,9 @@
     #invoice-builder h3{margin:0;color:var(--gold);font-size:18px}
     #invoice-builder .notice{font-size:13px;color:var(--muted)}
     #order-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-    .order-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border:1px solid #ffffff20;border-radius:8px;font-size:12px}
-    .order-item input{width:60px;min-height:38px}
+    .order-item{display:grid;grid-template-columns:24px 1fr 64px;align-items:center;gap:8px;padding:7px;border:1px solid #ffffff20;border-radius:8px;font-size:12px}
+    .order-item input[type=checkbox]{width:20px;min-height:20px;accent-color:var(--gold)}
+    .order-item input[type=number]{width:64px;min-height:38px}
     .invoice-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
     .invoice-total{margin-top:12px;padding:10px;border:1px solid #c9a96a66;border-radius:10px;white-space:pre-line}
     .invoice-actions{display:flex;gap:8px;margin-top:10px}
@@ -102,17 +103,19 @@
       <div id="ticket-payment" class="payment" hidden></div>
       <section id="invoice-builder" hidden>
         <h3>سفارش اختیاری و فاکتور کارت‌پستالی</h3>
-        <p class="notice">سفارش و رسید در سامانه ذخیره نمی‌شوند. فاکتور را بسازید و با دکمهٔ اشتراک‌گذاری، خودتان مدیر را به‌عنوان گیرنده انتخاب کنید. پیش‌پرداخت رزرو به فاکتور اضافه می‌شود؛ مبلغ پرداختی از جمع کسر خواهد شد.</p>
+        <p class="notice">اقلام را تیک بزنید و تعدادشان را انتخاب کنید. فاکتور و رسید ذخیره می‌شوند و رویداد جدید، اصلاحی یا ابطالی در صف پایگاه‌داده می‌ماند. نمایش اعلان داخل نرم‌افزار مدیریت، پس از اتصال آن به صف فعال می‌شود. مدیر مبلغ و رسید را بررسی می‌کند.</p>
+        <div id="invoice-reference" class="invoice-total" aria-live="polite"></div>
         <div id="order-list"></div>
         <div class="invoice-fields">
           <label>مبلغ واریزی (تومان)<input id="invoice-paid" type="number" min="0" step="1000" value="0"></label>
-          <label>پیوست رسید (تصویر یا PDF)<input id="invoice-receipt" type="file" accept="image/*,.pdf"></label>
+          <label>پیوست رسید (تصویر یا PDF، حداکثر ۲ مگابایت)<input id="invoice-receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
         </div>
         <div id="invoice-total" class="invoice-total" aria-live="polite"></div>
         <p id="invoice-status" class="notice" role="status" aria-live="polite"></p>
         <div class="invoice-actions">
-          <button id="download-invoice" type="button">دانلود فاکتور</button>
-          <button id="share-invoice" type="button">ارسال فاکتور و رسید به مدیر</button>
+          <button id="save-invoice" type="button" disabled>ثبت فاکتور در سامانه</button>
+          <button id="download-invoice" type="button" disabled>دانلود فاکتور</button>
+          <button id="void-invoice" type="button" disabled>ابطال فاکتور</button>
         </div>
       </section>
       <p class="terms">در صورت لغو رزرو کمتر از ۲۴ ساعت مانده به زمان آن، وجه واریزی مسترد نمی‌شود.</p>
@@ -174,6 +177,8 @@
     let activePhone = "";
     let activeTicket = null;
     let pollTimer = null;
+    let invoiceHasReceipt = false;
+    let storedInvoiceStatus = "not_created";
     const ticket = document.getElementById("ticket");
     const persianNumber = value => String(value ?? "").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
     const displayTime = minute => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
@@ -181,6 +186,7 @@
     const formatDate = value => jalali(new Date(`${value}T12:00:00`));
     const toman = amount => `${Math.round(amount).toLocaleString("fa-IR")} تومان`;
     const orderList = document.getElementById("order-list");
+    const invoicePriceOverrides = new Map();
     const orderChoices = M.flatMap(([category,,items]) =>
       items.filter(([,price]) => price != null).map(([name,price]) => ({category,name,price:price*1000}))
     );
@@ -190,24 +196,35 @@
       row.className = "order-item";
       const title = document.createElement("span");
       title.textContent = `${item.name} · ${item.category} · ${toman(item.price)}`;
+      const selected = document.createElement("input");
+      selected.type = "checkbox";
+      selected.setAttribute("aria-label",`انتخاب ${item.name}`);
       const quantity = document.createElement("input");
       quantity.type = "number";
       quantity.min = "0";
       quantity.max = "20";
       quantity.step = "1";
-      quantity.value = "0";
+      quantity.value = "1";
+      quantity.disabled = true;
       quantity.dataset.index = String(index);
       quantity.setAttribute("aria-label", `تعداد ${item.name}`);
       quantity.addEventListener("input", updateInvoiceTotal);
-      row.append(title,quantity);
+      selected.addEventListener("change",()=>{
+        quantity.disabled = !selected.checked;
+        updateInvoiceTotal();
+      });
+      selected.dataset.index = String(index);
+      row.append(selected,title,quantity);
       orderList.append(row);
     });
 
     function selectedOrder() {
-      return [...orderList.querySelectorAll("input")].flatMap(input => {
-        const quantity = Math.min(20,Math.max(0,Number(input.value)||0));
-        const item = orderChoices[Number(input.dataset.index)];
-        return quantity && item ? [{...item,quantity,total:item.price*quantity}] : [];
+      return [...orderList.querySelectorAll('input[type="checkbox"]:checked')].flatMap(selected => {
+        const quantityInput = orderList.querySelector(`input[type="number"][data-index="${selected.dataset.index}"]`);
+        const quantity = Math.min(20,Math.max(0,Number(quantityInput.value)||0));
+        const item = orderChoices[Number(selected.dataset.index)];
+        const price=invoicePriceOverrides.get(`${item.name}\u0000${item.category}`) ?? item.price;
+        return quantity && item ? [{...item,price,quantity,total:price*quantity}] : [];
       });
     }
 
@@ -230,24 +247,154 @@
 
     document.getElementById("invoice-paid").addEventListener("input",updateInvoiceTotal);
 
-    function invoiceDeadline() {
-      const bookingTime = new Date(`${activeTicket.day}T00:00:00`);
-      bookingTime.setMinutes(Number(activeTicket.start_minute)||0);
-      return bookingTime.getTime()-3*60*60*1000;
+    let serverInvoiceEditable = false;
+    let invoiceDirty = false;
+    function markInvoiceDirty() {
+      invoiceDirty=true;
+      document.getElementById("invoice-status").textContent="تغییرات ذخیره‌نشده دارید؛ برای ثبت نسخهٔ اصلاحی، فاکتور را ذخیره کنید.";
+      document.getElementById("download-invoice").disabled=true;
+      document.getElementById("void-invoice").disabled=true;
     }
-
+    orderList.addEventListener("input",markInvoiceDirty);
+    orderList.addEventListener("change",markInvoiceDirty);
+    document.getElementById("invoice-paid").addEventListener("input",markInvoiceDirty);
+    document.getElementById("invoice-receipt").addEventListener("change",markInvoiceDirty);
     function invoiceDetails() {
       if (!activeTicket) throw new Error("ابتدا رزرو خود را پیگیری کنید.");
-      if (Date.now() >= invoiceDeadline()) throw new Error("مهلت ویرایش فاکتور، سه ساعت پیش از رزرو، تمام شده است.");
+      if (!serverInvoiceEditable) throw new Error("مهلت ویرایش فاکتور تمام شده است یا وضعیت رزرو هنوز بررسی نشده.");
       const receipt = document.getElementById("invoice-receipt").files[0] || null;
-      if (receipt && receipt.size > 5*1024*1024) throw new Error("حجم رسید باید کمتر از ۵ مگابایت باشد.");
+      if (receipt && receipt.size > 2*1024*1024) throw new Error("حجم رسید باید حداکثر ۲ مگابایت باشد.");
+      if (receipt && !["image/jpeg","image/png","image/webp","application/pdf"].includes(receipt.type))
+        throw new Error("فرمت رسید باید JPG، PNG، WebP یا PDF باشد.");
       const amounts = getInvoiceAmounts();
-      if (amounts.paid > 0 && !receipt) throw new Error("برای مبلغ واریزی، تصویر رسید را پیوست کنید.");
+      if (amounts.paid > 0 && !receipt && !invoiceHasReceipt) throw new Error("برای مبلغ واریزی، تصویر رسید را پیوست کنید.");
       return {receipt,amounts,items:selectedOrder()};
     }
 
+    async function fileAsBase64(file) {
+      if (!file) return null;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let offset=0; offset<bytes.length; offset+=0x8000)
+        binary += String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+      return btoa(binary);
+    }
+
+    function safeReceiptName(file) {
+      if (!file) return null;
+      const extension = file.type === "application/pdf" ? ".pdf"
+        : file.type === "image/png" ? ".png" : file.type === "image/webp" ? ".webp" : ".jpg";
+      const name = file.name.replace(/\.[^.]+$/,"").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,100);
+      return `${name || "receipt"}${extension}`;
+    }
+
+    async function callRpc(name,body) {
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`,{
+        method:"POST",
+        headers:{
+          "apikey":SUPABASE_KEY,
+          "Authorization":`Bearer ${SUPABASE_KEY}`,
+          "Content-Type":"application/json"
+        },
+        body:JSON.stringify(body)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || result.error || "ارتباط با سامانه برقرار نشد.");
+      return result;
+    }
+
+    async function loadInvoice() {
+      if (!activeTicket || invoiceDirty) return;
+      const data = await callRpc("reservation_invoice_status",{p_code:activeCode,p_phone:activePhone});
+      serverInvoiceEditable = data.editable === true;
+      storedInvoiceStatus = data.status;
+      const reference = document.getElementById("invoice-reference");
+      if (data.status === "not_created") {
+        reference.textContent = "هنوز فاکتوری برای این رزرو ثبت نشده است.";
+        invoiceHasReceipt=false;
+        invoicePriceOverrides.clear();
+        document.getElementById("invoice-receipt").value="";
+        document.getElementById("invoice-paid").value = "0";
+        orderList.querySelectorAll('input[type="checkbox"]').forEach(input=>{
+          input.checked=false;
+          const item=orderChoices[Number(input.dataset.index)];
+          input.closest(".order-item").querySelector("span").textContent=`${item.name} · ${item.category} · ${toman(item.price)}`;
+        });
+        orderList.querySelectorAll('input[type="number"]').forEach(input=>{input.value="1";input.disabled=true;});
+        updateInvoiceTotal();
+      } else {
+        reference.textContent = `شماره فاکتور: ${data.invoice_number} · نسخه ${persianNumber(data.revision)} · وضعیت: ${data.status === "voided" ? "ابطال‌شده" : "ثبت‌شده"}${data.receipt_filename ? ` · رسید: ${data.receipt_filename}` : ""}`;
+        invoiceHasReceipt=Boolean(data.receipt_filename);
+        invoicePriceOverrides.clear();
+        const voided=data.status==="voided";
+        document.getElementById("invoice-paid").value = voided ? "0" : String(data.paid_toman);
+        const saved = new Map((voided ? [] : data.items||[]).map(item=>[`${item.name}\u0000${item.category}`,item]));
+        if(!voided)for(const item of data.items||[])
+          invoicePriceOverrides.set(`${item.name}\u0000${item.category}`,Number(item.unit_price_toman));
+        orderList.querySelectorAll('input[type="checkbox"]').forEach(input=>{
+          const item = orderChoices[Number(input.dataset.index)];
+          const savedItem = saved.get(`${item.name}\u0000${item.category}`);
+          input.closest(".order-item").querySelector("span").textContent =
+            `${item.name} · ${item.category} · ${toman(savedItem?.unit_price_toman ?? item.price)}`;
+          input.checked = Boolean(savedItem);
+          const quantity = orderList.querySelector(`input[type="number"][data-index="${input.dataset.index}"]`);
+          quantity.value = String(savedItem?.quantity || 1);
+          quantity.disabled = !input.checked;
+        });
+        if(voided)document.getElementById("invoice-receipt").value="";
+        updateInvoiceTotal();
+      }
+      const locked = !serverInvoiceEditable;
+      orderList.querySelectorAll("input").forEach(input=>{input.disabled=locked || (input.type==="number" && !input.closest(".order-item").querySelector('input[type="checkbox"]').checked);});
+      document.getElementById("invoice-paid").disabled=locked;
+      document.getElementById("invoice-receipt").disabled=locked;
+      document.getElementById("save-invoice").disabled=locked;
+      document.getElementById("download-invoice").disabled=data.status!=="issued" || invoiceDirty;
+      document.getElementById("void-invoice").disabled=locked || data.status!=="issued";
+    }
+
+    async function saveInvoice(action="save") {
+      const status = document.getElementById("invoice-status");
+      const button = document.getElementById(action==="void" ? "void-invoice" : "save-invoice");
+      button.disabled = true;
+      try {
+        const details = action==="void" ? {receipt:null,items:[]} : invoiceDetails();
+        const receiptBase64 = action==="void" ? null : await fileAsBase64(details.receipt);
+        const result = await callRpc("save_reservation_invoice",{
+          p_code:activeCode,
+          p_phone:activePhone,
+          p_items:details.items.map(item=>({
+            name:item.name,category:item.category,quantity:item.quantity,unit_price_toman:item.price
+          })),
+          p_paid_toman:action==="void" ? 0 : Math.round(Number(document.getElementById("invoice-paid").value)||0),
+          p_receipt_base64:receiptBase64,
+          p_receipt_mime:details.receipt?.type || null,
+          p_receipt_filename:safeReceiptName(details.receipt),
+          p_action:action
+        });
+        invoiceDirty=false;
+        await loadInvoice();
+        status.textContent = result.event_type==="unchanged"
+          ? `فاکتور ${result.invoice_number} تغییری نکرده است.`
+          : `فاکتور ${result.invoice_number} · نسخه ${persianNumber(result.revision)} ذخیره شد؛ رویداد ${result.event_type==="new" ? "فاکتور جدید" : result.event_type==="amended" ? "اصلاحی" : "ابطالی"} در صف پایگاه‌داده قرار گرفت.`;
+      } catch(error) {
+        status.textContent=error.message || "ثبت فاکتور انجام نشد.";
+      } finally {
+        button.disabled=!serverInvoiceEditable;
+      }
+    }
+
+    document.getElementById("save-invoice").addEventListener("click",()=>saveInvoice());
+    document.getElementById("void-invoice").addEventListener("click",()=>{
+      if(window.confirm("فاکتور باطل شود؟ رویداد ابطالی در سابقه و صف نرم‌افزار مدیریت ثبت می‌شود."))
+        saveInvoice("void");
+    });
+
     async function makeInvoiceImage() {
-      const {amounts,items} = invoiceDetails();
+      if (!activeTicket || storedInvoiceStatus !== "issued")
+        throw new Error("ابتدا فاکتور را ثبت کنید.");
+      const amounts = getInvoiceAmounts();
+      const items = selectedOrder();
       const canvas = document.createElement("canvas");
       canvas.width = 1080;
       canvas.height = Math.max(1350,700+items.length*64);
@@ -268,10 +415,11 @@
       ctx.fillStyle = "#f2ece0";
       ctx.font = "30px Tahoma";
       ctx.fillText(`کد پیگیری: ${activeTicket.code}`,540,185);
-      ctx.fillText(`${activeTicket.name} · ${formatDate(activeTicket.day)} · ${displayTime(activeTicket.start_minute)}`,540,235);
+      ctx.fillText(`${document.getElementById("invoice-reference").textContent} · ${activeTicket.name}`,540,235);
+      ctx.fillText(`${formatDate(activeTicket.day)} · ${displayTime(activeTicket.start_minute)}`,540,285);
       ctx.textAlign = "right";
       ctx.font = "28px Tahoma";
-      let y = 320;
+      let y = 360;
       items.forEach(item => {
         ctx.fillText(`${item.name} × ${persianNumber(item.quantity)}`,930,y);
         ctx.textAlign = "left";
@@ -304,24 +452,6 @@
       return blob;
     }
 
-    async function shareInvoice() {
-      const {receipt} = invoiceDetails();
-      const blob = await makeInvoiceImage();
-      const files = [new File([blob],`${activeTicket.code}-invoice.png`,{type:"image/png"})];
-      if (receipt) files.push(receipt);
-      if (navigator.canShare?.({files}) && navigator.share) {
-        await navigator.share({files,title:"فاکتور رزرو بورلی",text:`فاکتور رزرو ${activeTicket.code}`});
-        document.getElementById("invoice-status").textContent = "فایل‌ها برای اشتراک‌گذاری آماده شد؛ گیرندهٔ مدیر را انتخاب کنید.";
-      } else {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `${activeTicket.code}-invoice.png`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href),1000);
-        document.getElementById("invoice-status").textContent = "اشتراک فایل در این مرورگر پشتیبانی نمی‌شود؛ تصویر فاکتور دانلود شد. رسید را جداگانه برای مدیر بفرستید.";
-      }
-    }
-
     document.getElementById("download-invoice").addEventListener("click",async () => {
       const status = document.getElementById("invoice-status");
       try {
@@ -331,18 +461,9 @@
         link.download = `${activeTicket.code}-invoice.png`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href),1000);
-        status.textContent = "فاکتور دانلود شد؛ برای ارسال به مدیر از دکمهٔ اشتراک‌گذاری استفاده کنید.";
+        status.textContent = "فاکتور دانلود شد.";
       } catch (error) {
         status.textContent = error.message || "ساخت فاکتور انجام نشد.";
-      }
-    });
-
-    document.getElementById("share-invoice").addEventListener("click",async () => {
-      const status = document.getElementById("invoice-status");
-      try {
-        await shareInvoice();
-      } catch (error) {
-        if (error.name !== "AbortError") status.textContent = error.message || "اشتراک‌گذاری انجام نشد.";
       }
     });
 
@@ -383,16 +504,10 @@
       const confirmed = ["reserved","busy","settled"].includes(data.status);
       invoiceBuilder.hidden = !confirmed;
       if (confirmed) {
-        const locked = Date.now() >= invoiceDeadline();
-        orderList.querySelectorAll("input").forEach(input => { input.disabled = locked; });
-        document.getElementById("invoice-paid").disabled = locked;
-        document.getElementById("invoice-receipt").disabled = locked;
-        document.getElementById("download-invoice").disabled = locked;
-        document.getElementById("share-invoice").disabled = locked;
-        document.getElementById("invoice-status").textContent = locked
-          ? "مهلت ویرایش فاکتور به پایان رسیده است."
-          : "مدیر پس از دریافت فاکتور و رسید، مبلغ نهایی یا بازپرداخت را تأیید می‌کند.";
-        updateInvoiceTotal();
+        document.getElementById("invoice-status").textContent="در حال دریافت فاکتور ذخیره‌شده…";
+      } else {
+        serverInvoiceEditable=false;
+        storedInvoiceStatus="not_created";
       }
     }
 
@@ -408,9 +523,37 @@
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || data.error || "رزرو پیدا نشد.");
+      const newBooking = activeCode !== code || activePhone !== phone;
       activeCode = code;
       activePhone = phone;
+      if(newBooking){
+        invoiceDirty=false;
+        serverInvoiceEditable=false;
+        invoiceHasReceipt=false;
+        invoicePriceOverrides.clear();
+        document.getElementById("invoice-receipt").value="";
+        document.getElementById("invoice-reference").textContent="";
+      }
       renderTicket(data);
+      if(["reserved","busy","settled"].includes(data.status)){
+        try {
+          await loadInvoice();
+          document.getElementById("invoice-status").textContent=invoiceDirty
+            ? "تغییرات ذخیره‌نشده دارید."
+            : serverInvoiceEditable
+              ? "فاکتور در پایگاه‌داده ذخیره می‌شود؛ رویداد آن برای نرم‌افزار مدیریت در صف قرار می‌گیرد."
+              : "مهلت ویرایش فاکتور تمام شده است.";
+        } catch(error) {
+          serverInvoiceEditable=false;
+          document.getElementById("invoice-status").textContent=`ذخیرهٔ فاکتور در دسترس نیست: ${error.message}`;
+          orderList.querySelectorAll("input").forEach(input=>{input.disabled=true;});
+          document.getElementById("invoice-paid").disabled=true;
+          document.getElementById("invoice-receipt").disabled=true;
+          document.getElementById("save-invoice").disabled=true;
+          document.getElementById("download-invoice").disabled=true;
+          document.getElementById("void-invoice").disabled=true;
+        }
+      }
       return data;
     }
 
